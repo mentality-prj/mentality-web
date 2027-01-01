@@ -1,9 +1,16 @@
-import { getDocsHostRoute } from './docsHostRouting'
+import { dzvinPublicHostname, getDocsHostRoute } from './docsHostRouting'
 
 describe('docs.dzvin.co host boundary', () => {
   it('keeps the existing website and preview domains unchanged', () => {
     expect(getDocsHostRoute('www.dzvin.co', '/', 'uk')).toBeNull()
     expect(getDocsHostRoute('docs.dzvin.co.evil.example', '/api', 'uk')).toBeNull()
+  })
+  it('recognizes the original public hostname behind Railway without allowing arbitrary hosts', () => {
+    expect(dzvinPublicHostname('localhost:8080', 'docs.dzvin.co', 'localhost')).toBe('docs.dzvin.co')
+    expect(dzvinPublicHostname('www.dzvin.co', 'docs.dzvin.co', 'localhost')).toBe('www.dzvin.co')
+    expect(dzvinPublicHostname('docs.dzvin.co', 'www.dzvin.co', 'localhost')).toBe('docs.dzvin.co')
+    expect(dzvinPublicHostname('localhost:8080', 'docs.dzvin.co.evil.example', 'localhost')).toBe('')
+    expect(dzvinPublicHostname(null, null, 'docs.dzvin.co')).toBe('docs.dzvin.co')
   })
   it('opens documentation at the root or a bare locale', () => {
     expect(getDocsHostRoute('docs.dzvin.co', '/', 'uk')).toEqual({ action: 'redirect', destination: '/uk/docs' })

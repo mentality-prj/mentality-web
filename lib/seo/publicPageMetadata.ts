@@ -1,10 +1,22 @@
 import type { Metadata } from 'next'
 
-export type PublicPagePath = '/'
+export const PUBLIC_SITE_PATHS = ['/', '/services', '/about', '/faq', '/contacts'] as const
+export type PublicPagePath = (typeof PUBLIC_SITE_PATHS)[number]
 
 // Production serves the apex domain through a redirect to www; canonicals must point at the final URL.
-const PUBLIC_ORIGIN = 'https://www.dzvin.co'
-const SUPPORTED_LOCALES = ['uk', 'en', 'pl'] as const
+export const PUBLIC_ORIGIN = 'https://www.dzvin.co'
+export const SUPPORTED_LOCALES = ['uk', 'en', 'pl'] as const
+
+/** Index only the intentionally public pages, never a personal workspace or an auth route. */
+export function publicPageMayBeIndexed(pathname: string): boolean {
+  const path = pathname.replace(/^\/(uk|en|pl)(?=\/|$)/, '').replace(/\/+$/, '') || '/'
+  return (
+    PUBLIC_SITE_PATHS.some((publicPath) => publicPath === path) ||
+    ['/privacy', '/terms', '/cookies'].includes(path) ||
+    path === '/docs' ||
+    path.startsWith('/docs/')
+  )
+}
 
 /**
  * Metadata for public acquisition routes.

@@ -72,6 +72,55 @@ describe('Middleware Token-Based Auth', () => {
     return req
   }
 
+  describe('Public discovery behind Railway', () => {
+    const docsHeaders = { host: 'localhost:3000', 'x-forwarded-host': 'docs.dzvin.co' }
+
+    it('sends docs root and locale root to localized documentation on the canonical host', async () => {
+      for (const [pathname, destination] of [
+        ['/', '/uk/docs'],
+        ['/en', '/en/docs'],
+        ['/docs/personal', '/uk/docs/personal'],
+      ]) {
+        const response = await middleware(createRequest(pathname, undefined, { headers: docsHeaders }))
+        expect(response.status).toBe(307)
+        expect(response.headers.get('location')).toBe('https://docs.dzvin.co' + destination)
+      }
+    })
+
+    it('sends non-documentation links to the fixed main origin preserving path and search', async () => {
+      const response = await middleware(createRequest('/pl/about?source=docs', undefined, { headers: docsHeaders }))
+      expect(response.status).toBe(307)
+      expect(response.headers.get('location')).toBe('https://www.dzvin.co/pl/about?source=docs')
+    })
+
+    it('keeps docs API and callback unavailable and does not trust a conflicting forwarded host over the main host', async () => {
+      for (const pathname of ['/api/users', '/callback']) {
+        const response = await middleware(createRequest(pathname, undefined, { headers: docsHeaders }))
+        expect(response.status).toBe(404)
+      }
+      const main = await middleware(
+        createRequest('/pl/about', undefined, {
+          headers: { host: 'www.dzvin.co', 'x-forwarded-host': 'docs.dzvin.co' },
+        })
+      )
+      expect(main.headers.get('location')).toBeNull()
+    })
+
+    it('noindexes auth and private routes without changing access; public content remains indexable', async () => {
+      const privateRedirect = await middleware(createRequest('/uk/my-day'))
+      expect(privateRedirect.headers.get('location')).toContain('/auth')
+      expect(privateRedirect.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+      for (const pathname of ['/uk/auth', '/uk/my-day']) {
+        const response = await middleware(createRequest(pathname, makeTokenCookie()))
+        expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+      }
+      for (const pathname of ['/pl/faq', '/en/about', '/uk/docs/personal']) {
+        const response = await middleware(createRequest(pathname))
+        expect(response.headers.get('x-robots-tag')).toBeNull()
+      }
+    })
+  })
+
   describe('Unauthenticated access to protected routes', () => {
     it('should redirect to auth when no token cookie exists', async () => {
       const request = createRequest('/uk/my-day')
