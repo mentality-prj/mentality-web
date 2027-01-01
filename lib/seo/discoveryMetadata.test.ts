@@ -3,8 +3,8 @@ import sitemap from '@/app/sitemap'
 import { getPublicDoc, publicDocSlugs } from '@/content/public-docs'
 import { deckAudiences, getProductDeck } from '@/content/public-docs/decks'
 
-import { publicPageMayBeIndexed } from './publicPageMetadata'
 import { discoveryRobots, discoverySitemap, docsAlternates, docsDiscoveryHost } from './discoveryMetadata'
+import { publicPageMayBeIndexed } from './publicPageMetadata'
 
 let mockHeaders = new Map<string, string>()
 jest.mock('next/headers', () => ({

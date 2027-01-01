@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next'
+
 import { DOCS_HOST, dzvinPublicHostname } from '../docsHostRouting'
+
 import { PUBLIC_ORIGIN, PUBLIC_SITE_PATHS, SUPPORTED_LOCALES } from './publicPageMetadata'
 
 export const DOCS_ORIGIN = 'https://docs.dzvin.co'
