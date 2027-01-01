@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 
 import { AuthProvider, useAuth } from '@/context/AuthProvider'
 import { authService } from '@/lib/auth'
+import { isDocumentationBrowser } from '@/lib/docsHostRouting'
 
 jest.mock('@/lib/auth', () => ({
   authService: {
@@ -14,6 +15,10 @@ jest.mock('@/lib/auth', () => ({
     login: jest.fn(),
     logout: jest.fn(),
   },
+}))
+jest.mock('@/lib/docsHostRouting', () => ({
+  ...jest.requireActual('@/lib/docsHostRouting'),
+  isDocumentationBrowser: jest.fn().mockReturnValue(false),
 }))
 jest.mock('@/lib/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
@@ -55,11 +60,31 @@ describe('AuthProvider role revalidation after token refresh', () => {
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(new Date(now * 1000))
     jest.resetAllMocks()
+    ;(isDocumentationBrowser as jest.Mock).mockReturnValue(false)
     ;(authService.clearTokens as jest.Mock).mockResolvedValue(undefined)
     ;(authService.clearTokensIfUnchanged as jest.Mock).mockResolvedValue(true)
   })
 
   afterEach(() => jest.useRealTimers())
+
+  it('does not request session tokens or retry on the public documentation host', async () => {
+    ;(isDocumentationBrowser as jest.Mock).mockReturnValue(true)
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <AuthState />
+        </AuthProvider>
+      )
+    })
+    expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated')
+    await act(async () => {
+      jest.advanceTimersByTime(60_000)
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(authService.getStoredTokens).not.toHaveBeenCalled()
+    expect(authService.getUser).not.toHaveBeenCalled()
+    expect(authService.refreshTokens).not.toHaveBeenCalled()
+  })
 
   it('replaces a revoked company membership with backend-verified user data', async () => {
     await mountWithToken(now + 61)

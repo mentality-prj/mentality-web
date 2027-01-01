@@ -1,4 +1,4 @@
-import { publicPageMetadata } from './publicPageMetadata'
+import { PUBLIC_SITE_PATHS, publicPageMetadata } from './publicPageMetadata'
 
 describe('Dzvin public landing SEO', () => {
   it.each([
@@ -31,6 +31,12 @@ describe('Dzvin public landing SEO', () => {
     )
   })
 
+  it.each(PUBLIC_SITE_PATHS)('canonicalizes each public page %s rather than the homepage', (path) => {
+    const expected = path === '/' ? '/pl' : '/pl' + path
+    const metadata = publicPageMetadata({ locale: 'pl', path, title: 'Dzvinco', description: 'Public information' })
+    expect(metadata.alternates?.canonical).toBe(expected)
+    expect(metadata.alternates?.languages?.['x-default']).toBe(path === '/' ? '/uk' : '/uk' + path)
+  })
   it('does not use user state, journal content, or unsupported product metrics', () => {
     const metadata = publicPageMetadata({
       locale: 'uk',

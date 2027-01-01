@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { type DeckAudience, deckAudiences, getProductDeck } from '@/content/public-docs/decks'
+import { docsAlternates } from '@/lib/seo/discoveryMetadata'
 
 import { DeckToolbar } from '../DeckToolbar'
 
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${deck.title} | ${locale === 'uk' ? 'Дзвінко' : 'Dzvinco'}`,
     description: deck.subtitle,
-    alternates: { canonical: `https://docs.dzvin.co/${locale}/docs/decks/${audience}` },
+    alternates: docsAlternates(locale, `/docs/decks/${audience}`),
     openGraph: { title: deck.title, description: deck.subtitle, type: 'article' },
   }
 }

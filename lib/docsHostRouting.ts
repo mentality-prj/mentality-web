@@ -7,14 +7,35 @@ export type DocsHostRoute =
   | { action: 'not-found' }
   | { action: 'redirect'; destination: string; mainSite?: boolean }
 
-const docsHost = 'docs.dzvin.co'
+export const DOCS_HOST = 'docs.dzvin.co'
+// The documentation host has no browser session endpoints by design.
+export function isDocumentationBrowser(): boolean {
+  return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === DOCS_HOST
+}
+
+const publicHosts = new Set([DOCS_HOST, 'dzvin.co', 'www.dzvin.co'])
+
+function normalizedHostname(value: string | null | undefined) {
+  return (value ?? '').trim().toLowerCase().replace(/:\d+$/, '')
+}
+
+/** Railway can expose an internal Next URL. Accept only the known public hosts,
+ * preferring the actual Host if present; never reflect forwarded values into a URL. */
+export function dzvinPublicHostname(host: string | null, forwardedHost: string | null, fallback?: string) {
+  const direct = normalizedHostname(host)
+  const forwarded = normalizedHostname(forwardedHost)
+  if (publicHosts.has(direct)) return direct
+  if (publicHosts.has(forwarded)) return forwarded
+  const next = normalizedHostname(fallback)
+  return publicHosts.has(next) ? next : ''
+}
 
 export function getDocsHostRoute(
   hostname: string,
   pathname: string,
   preferredLocale: 'uk' | 'en' | 'pl'
 ): DocsHostRoute | null {
-  if (hostname.toLowerCase() !== docsHost) return null
+  if (hostname.toLowerCase() !== DOCS_HOST) return null
 
   if (pathname === '/' || pathname === '') {
     return { action: 'redirect', destination: `/${preferredLocale}/docs` }

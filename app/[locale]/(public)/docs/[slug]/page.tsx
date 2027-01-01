@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 
 import { getPublicDoc, getPublicDocs } from '@/content/public-docs'
 import { Link } from '@/i18n/navigation'
+import { docsAlternates } from '@/lib/seo/discoveryMetadata'
 
 import { ComparisonMatrix } from '../ComparisonMatrix'
 import { DocsNavigation } from '../DocsNavigation'
@@ -24,12 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${article.title} | ${locale === 'uk' ? 'Дзвінко' : 'Dzvinco'}`,
     description: article.summary,
     openGraph: { title: article.title, description: article.summary, type: 'article' },
-    alternates: {
-      canonical: `https://docs.dzvin.co/${locale}/docs/${slug}`,
-      languages: Object.fromEntries(
-        ['uk', 'en', 'pl'].map((lang) => [lang, `https://docs.dzvin.co/${lang}/docs/${slug}`])
-      ),
-    },
+    alternates: docsAlternates(locale, `/docs/${slug}`),
   }
 }
 

@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 
 import { getPublicDocs } from '@/content/public-docs'
 import { Link } from '@/i18n/navigation'
+import { docsAlternates } from '@/lib/seo/discoveryMetadata'
 
 type Props = { params: Promise<{ locale: string }> }
 
@@ -45,10 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${docs.title} | ${locale === 'uk' ? 'Дзвінко' : 'Dzvinco'}`,
     description: docs.lead,
-    alternates: {
-      canonical: `https://docs.dzvin.co/${locale}/docs`,
-      languages: Object.fromEntries(['uk', 'en', 'pl'].map((lang) => [lang, `https://docs.dzvin.co/${lang}/docs`])),
-    },
+    alternates: docsAlternates(locale, '/docs'),
   }
 }
 

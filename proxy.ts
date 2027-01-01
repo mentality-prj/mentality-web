@@ -5,7 +5,8 @@ import { Routes } from '@/constants/routes'
 import { routing } from '@/i18n/routing'
 import { AUTH_TOKEN_COOKIE } from '@/lib/auth/constants'
 import { parseStoredAuthTokensCookie } from '@/lib/auth/storedTokens'
-import { getDocsHostRoute } from '@/lib/docsHostRouting'
+import { dzvinPublicHostname, getDocsHostRoute } from '@/lib/docsHostRouting'
+import { publicPageHasAlternates, publicPageMayBeIndexed } from '@/lib/seo/publicPageMetadata'
 import { APIUrl } from '@/requests/config'
 import type { SupportedLanguage } from '@/types/languages'
 
@@ -138,20 +139,31 @@ function applyRequestContextHeaders(response: NextResponse, pathname: string, re
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const protectResponse = (response: NextResponse) => {
+    const secured = applySecurityHeaders(response)
+    if (!publicPageMayBeIndexed(pathname)) secured.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return secured
+  }
   const requestId = crypto.randomUUID()
-  const docsHostRoute = getDocsHostRoute(request.nextUrl.hostname, pathname, getPreferredLocale(request))
+  const publicHost = dzvinPublicHostname(
+    request.headers.get('host'),
+    request.headers.get('x-forwarded-host'),
+    request.nextUrl.hostname
+  )
+  const docsHostRoute = getDocsHostRoute(publicHost, pathname, getPreferredLocale(request))
   if (docsHostRoute) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return applySecurityHeaders(new NextResponse('Method Not Allowed', { status: 405 }))
+      return protectResponse(new NextResponse('Method Not Allowed', { status: 405 }))
     }
     if (docsHostRoute.action === 'not-found') {
-      return applySecurityHeaders(new NextResponse('Not Found', { status: 404 }))
+      return protectResponse(new NextResponse('Not Found', { status: 404 }))
     }
     if (docsHostRoute.action === 'redirect') {
-      const baseUrl = docsHostRoute.mainSite ? 'https://www.dzvin.co' : request.url
-      const destination = new URL(docsHostRoute.destination, baseUrl)
+      const baseUrl = docsHostRoute.mainSite ? 'https://www.dzvin.co' : 'https://docs.dzvin.co'
+      const destination = new URL(baseUrl)
+      destination.pathname = docsHostRoute.destination
       destination.search = request.nextUrl.search
-      return applySecurityHeaders(NextResponse.redirect(destination, 307))
+      return protectResponse(NextResponse.redirect(destination, 307))
     }
   }
   const isApiRoute = pathname === '/api' || pathname.startsWith('/api/')
@@ -165,7 +177,7 @@ export async function proxy(request: NextRequest) {
       if (contentLength) {
         const len = parseInt(contentLength, 10)
         if (!Number.isNaN(len) && len > MAX_REQUEST_BODY_SIZE) {
-          return applySecurityHeaders(new NextResponse('Payload Too Large', { status: 413 }))
+          return protectResponse(new NextResponse('Payload Too Large', { status: 413 }))
         }
       }
     }
@@ -177,7 +189,7 @@ export async function proxy(request: NextRequest) {
 
   // Skip locale handling for /callback — it's a non-locale route
   if (isCallbackRoute) {
-    return applySecurityHeaders(NextResponse.next())
+    return protectResponse(NextResponse.next())
   }
 
   // Handle root path - redirect to preferred locale
@@ -191,7 +203,7 @@ export async function proxy(request: NextRequest) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
     })
-    return applySecurityHeaders(response)
+    return protectResponse(response)
   }
 
   // If no locale in URL (but not root), redirect to preferred locale
@@ -206,15 +218,18 @@ export async function proxy(request: NextRequest) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
     })
-    return applySecurityHeaders(response)
+    return protectResponse(response)
   }
 
   if (isApiRoute) {
-    return applySecurityHeaders(NextResponse.next())
+    return protectResponse(NextResponse.next())
   }
 
   // Run next-intl middleware
   const intlResponse = intlMiddleware(request)
+  // next-intl emits unprefixed x-default and request-host alternates. The explicit
+  // HTML metadata is authoritative for these routes; avoid contradictory Link values.
+  if (publicPageHasAlternates(pathname)) intlResponse.headers.delete('Link')
 
   // Save locale to cookie in response
   if (localeInUrl) {
@@ -275,27 +290,27 @@ export async function proxy(request: NextRequest) {
     if (isExpired && normalizedPath === Routes.AUTH) {
       // A different tab may already have rotated its cookie; do not write a
       // stale Set-Cookie deletion from this public request.
-      return applySecurityHeaders(intlResponse)
+      return protectResponse(intlResponse)
     }
     if (isExpired && !isProtectedPath) {
       // Public pages do not need to revive an expired authenticated session.
-      return applySecurityHeaders(intlResponse)
+      return protectResponse(intlResponse)
     }
     if (isExpired && !authTokens.refreshToken) {
       // Do not send stale Set-Cookie deletion: another tab may have logged in
       // after this request arrived. Explicit session cleanup is conditional.
-      return applySecurityHeaders(NextResponse.redirect(new URL(`/${locale}${Routes.AUTH}`, request.url)))
+      return protectResponse(NextResponse.redirect(new URL(`/${locale}${Routes.AUTH}`, request.url)))
     }
 
     if (isExpired && authTokens.refreshToken) {
       const recovery = new URL(`/${locale}/refresh-session`, request.url)
       recovery.searchParams.set('returnTo', pathname + request.nextUrl.search)
-      return applySecurityHeaders(NextResponse.redirect(recovery))
+      return protectResponse(NextResponse.redirect(recovery))
     }
   }
 
   if (!isAuthenticated && isProtectedPath) {
-    return applySecurityHeaders(NextResponse.redirect(new URL(`/${locale}${Routes.AUTH}`, request.url)))
+    return protectResponse(NextResponse.redirect(new URL(`/${locale}${Routes.AUTH}`, request.url)))
   }
 
   // Never redirect the sign-in page based only on cookie presence. A revoked
@@ -307,7 +322,7 @@ export async function proxy(request: NextRequest) {
   // because the cookie-stored userRole is client-controlled and unverifiable here.
 
   applyRequestContextHeaders(intlResponse, pathname, requestId)
-  applySecurityHeaders(intlResponse)
+  protectResponse(intlResponse)
   return intlResponse
 }
 

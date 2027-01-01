@@ -1,4 +1,19 @@
+import type { Metadata } from 'next'
+import { getTranslations } from 'next-intl/server'
+
 import { ContactForm } from '@/components/features/Contact/ContactForm'
+import { publicPageMetadata } from '@/lib/seo/publicPageMetadata'
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'components.ContactForm' })
+  return publicPageMetadata({
+    locale,
+    path: '/contacts',
+    title: t('title') + ' | ' + (locale === 'uk' ? 'Дзвінко' : 'Dzvinco'),
+    description: t('seoDescription'),
+  })
+}
 
 type Props = { searchParams: Promise<{ source?: string; intent?: string; segment?: string }> }
 

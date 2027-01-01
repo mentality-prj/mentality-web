@@ -1,13 +1,19 @@
+import { headers } from 'next/headers'
+
 import { AvatarMenu, LangSwitch, Logo } from '@/components/Layout/Header'
 import LandingMobileMenu from '@/components/Layout/MobileNavDrawer/LandingMobileMenu'
 import TopMenu from '@/components/Layout/TopMenu/TopMenu'
 import { LoginButton } from '@/components/shared/LoginButton'
 import { APP_VIEW_TYPE } from '@/constants/general'
 import { landingMenu } from '@/constants/menu'
+import { DOCS_HOST, dzvinPublicHostname } from '@/lib/docsHostRouting'
 import { getServerSession } from '@/lib/get-server-session'
 
 export async function LandingHeader() {
-  const session = await getServerSession()
+  const requestHeaders = await headers()
+  const isDocsHost =
+    dzvinPublicHostname(requestHeaders.get('host'), requestHeaders.get('x-forwarded-host')) === DOCS_HOST
+  const session = isDocsHost ? null : await getServerSession()
   const user = session?.user
 
   return (

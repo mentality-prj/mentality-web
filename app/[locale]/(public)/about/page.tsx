@@ -9,7 +9,9 @@ import {
   Users2,
   Workflow,
 } from 'lucide-react'
+import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
 
 import { ArchitectureLayersShowcase } from '@/app/[locale]/(public)/components/ArchitectureLayersShowcase'
 import { landingPrimaryCta, landingSecondaryCta } from '@/app/[locale]/(public)/components/landingStyles'
@@ -21,7 +23,14 @@ import { NumberedFeatureList, type NumberedFeatureListItem } from '@/components/
 import { Routes } from '@/constants/routes'
 import { PageTitle } from '@/ds/components/PageTitle'
 import { Link } from '@/i18n/navigation'
+import { publicPageMetadata } from '@/lib/seo/publicPageMetadata'
 import { cn } from '@/lib/utils'
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  const t = await getTranslations({ locale, namespace: 'pages.About' })
+  return publicPageMetadata({ locale, path: '/about', title: t('title'), description: t('intro') })
+}
 
 const forWhomConfig = [
   {
