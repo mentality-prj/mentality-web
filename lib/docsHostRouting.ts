@@ -8,6 +8,11 @@ export type DocsHostRoute =
   | { action: 'redirect'; destination: string; mainSite?: boolean }
 
 export const DOCS_HOST = 'docs.dzvin.co'
+// The documentation host has no browser session endpoints by design.
+export function isDocumentationBrowser(): boolean {
+  return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === DOCS_HOST
+}
+
 const publicHosts = new Set([DOCS_HOST, 'dzvin.co', 'www.dzvin.co'])
 
 function normalizedHostname(value: string | null | undefined) {

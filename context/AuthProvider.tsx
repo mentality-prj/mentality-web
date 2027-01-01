@@ -3,6 +3,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { authService } from '@/lib/auth'
+import { isDocumentationBrowser } from '@/lib/docsHostRouting'
 import { logger } from '@/lib/logger'
 import { AuthStatus, BrowserAuthSession, CustomSession, CustomUser, SessionError } from '@/types/auth'
 
@@ -195,6 +196,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Initialize: check for existing tokens on mount
   useEffect(() => {
+    // The docs host deliberately rejects /api/auth/token; do not retry an impossible session.
+    if (isDocumentationBrowser()) {
+      setStatus('unauthenticated')
+      return
+    }
+
     let cancelled = false
 
     async function init() {

@@ -6,7 +6,7 @@ import { routing } from '@/i18n/routing'
 import { AUTH_TOKEN_COOKIE } from '@/lib/auth/constants'
 import { parseStoredAuthTokensCookie } from '@/lib/auth/storedTokens'
 import { dzvinPublicHostname, getDocsHostRoute } from '@/lib/docsHostRouting'
-import { publicPageMayBeIndexed } from '@/lib/seo/publicPageMetadata'
+import { publicPageHasAlternates, publicPageMayBeIndexed } from '@/lib/seo/publicPageMetadata'
 import { APIUrl } from '@/requests/config'
 import type { SupportedLanguage } from '@/types/languages'
 
@@ -227,6 +227,9 @@ export async function proxy(request: NextRequest) {
 
   // Run next-intl middleware
   const intlResponse = intlMiddleware(request)
+  // next-intl emits unprefixed x-default and request-host alternates. The explicit
+  // HTML metadata is authoritative for these routes; avoid contradictory Link values.
+  if (publicPageHasAlternates(pathname)) intlResponse.headers.delete('Link')
 
   // Save locale to cookie in response
   if (localeInUrl) {

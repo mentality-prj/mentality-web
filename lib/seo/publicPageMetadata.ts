@@ -7,14 +7,20 @@ export type PublicPagePath = (typeof PUBLIC_SITE_PATHS)[number]
 export const PUBLIC_ORIGIN = 'https://www.dzvin.co'
 export const SUPPORTED_LOCALES = ['uk', 'en', 'pl'] as const
 
+function normalizedPublicPath(pathname: string): string {
+  return pathname.replace(/^\/(uk|en|pl)(?=\/|$)/, '').replace(/\/+$/, '') || '/'
+}
+
+/** Pages with explicit canonical and hreflang metadata in their HTML. */
+export function publicPageHasAlternates(pathname: string): boolean {
+  const path = normalizedPublicPath(pathname)
+  return PUBLIC_SITE_PATHS.some((publicPath) => publicPath === path) || path === '/docs' || path.startsWith('/docs/')
+}
+
 /** Index only the intentionally public pages, never a personal workspace or an auth route. */
 export function publicPageMayBeIndexed(pathname: string): boolean {
-  const path = pathname.replace(/^\/(uk|en|pl)(?=\/|$)/, '').replace(/\/+$/, '') || '/'
   return (
-    PUBLIC_SITE_PATHS.some((publicPath) => publicPath === path) ||
-    ['/privacy', '/terms', '/cookies'].includes(path) ||
-    path === '/docs' ||
-    path.startsWith('/docs/')
+    publicPageHasAlternates(pathname) || ['/privacy', '/terms', '/cookies'].includes(normalizedPublicPath(pathname))
   )
 }
 

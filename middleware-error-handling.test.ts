@@ -106,6 +106,15 @@ describe('Middleware Token-Based Auth', () => {
       expect(main.headers.get('location')).toBeNull()
     })
 
+    it('uses explicit HTML language alternates without conflicting middleware Link headers', async () => {
+      for (const pathname of ['/en/about', '/uk/faq', '/en/docs/personal']) {
+        const response = await middleware(createRequest(pathname))
+        expect(response.headers.get('link')).toBeNull()
+      }
+      const legal = await middleware(createRequest('/uk/privacy'))
+      expect(legal.headers.get('link')).toContain('hreflang=')
+    })
+
     it('noindexes auth and private routes without changing access; public content remains indexable', async () => {
       const privateRedirect = await middleware(createRequest('/uk/my-day'))
       expect(privateRedirect.headers.get('location')).toContain('/auth')
